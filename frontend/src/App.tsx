@@ -2,6 +2,7 @@ import React from 'react'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth'
 import { AdminMoviesPage } from './pages/AdminMoviesPage'
+import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { BookingsPage } from './pages/BookingsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
@@ -28,13 +29,17 @@ function NavBar() {
   return (
     <div className="nav">
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <Link to="/" style={{ fontWeight: 800 }}>Movie Booking (Draft)</Link>
-        <span className="muted" style={{ fontSize: 12 }}>FastAPI + React</span>
+        <Link to="/" style={{ fontWeight: 800 }}>Movie Booking</Link>
       </div>
       <div className="nav-links">
         <Link to="/">Movies</Link>
         {user && <Link to="/bookings">My bookings</Link>}
-        {user?.role === 'ADMIN' && <Link to="/admin/movies">Admin</Link>}
+        {user?.role === 'ADMIN' && (
+          <>
+            <Link to="/admin">Admin dashboard</Link>
+            <Link to="/admin/movies">Admin movies</Link>
+          </>
+        )}
         {!user ? (
           <>
             <Link to="/login">Login</Link>
@@ -65,6 +70,7 @@ export default function App() {
           <Route path="/movies/:movieId" element={<MoviePage />} />
           <Route path="/showtimes/:showtimeId/seats" element={<Protected><SeatsPage /></Protected>} />
           <Route path="/bookings" element={<Protected><BookingsPage /></Protected>} />
+          <Route path="/admin" element={<Protected><AdminOnly><AdminDashboardPage /></AdminOnly></Protected>} />
           <Route path="/admin/movies" element={<Protected><AdminOnly><AdminMoviesPage /></AdminOnly></Protected>} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />

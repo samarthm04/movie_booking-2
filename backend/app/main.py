@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -363,7 +364,65 @@ def cancel_booking(
     )
 
 
-# ---- Admin (movies only for this draft) ----
+# ---- Admin (overview + movies) ----
+
+@app.get("/api/admin/overview")
+def admin_overview(
+    _: Annotated[models.User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    user_count = db.query(models.User).count()
+    movie_count = db.query(models.Movie).count()
+    showtime_count = db.query(models.Showtime).count()
+    booking_count = db.query(models.Booking).count()
+    total_revenue_cents = db.query(func.coalesce(func.sum(models.Booking.total_amount_cents), 0)).scalar() or 0
+
+    return {
+        "users": user_count,
+        "movies": movie_count,
+        "showtimes": showtime_count,
+        "bookings": booking_count,
+        "total_revenue_cents": int(total_revenue_cents),
+    }
+
+
+@app.get("/api/admin/bookings")
+def admin_list_bookings(
+    _: Annotated[models.User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    rows = (
+        db.query(models.Booking, models.User, models.Showtime, models.Movie, models.Theatre)
+        .join(models.User, models.User.id == models.Booking.user_id)
+        .join(models.Showtime, models.Showtime.id == models.Booking.showtime_id)
+        .join(models.Movie, models.Movie.id == models.Showtime.movie_id)
+        .join(models.Auditorium, models.Auditorium.id == models.Showtime.auditorium_id)
+        .join(models.Theatre, models.Theatre.id == models.Auditorium.theatre_id)
+        .order_by(models.Booking.created_at.desc())
+        .limit(100)
+        .all()
+    )
+
+    out: list[dict] = []
+    for b, u, st, m, th in rows:
+        out.append(
+            {
+                "id": b.id,
+                "user_email": u.email,
+                "movie_title": m.title,
+                "theatre_name": th.name,
+                "city": th.city,
+                "starts_at": st.starts_at,
+                "status": b.status,
+                "total_amount_cents": b.total_amount_cents,
+                "currency": b.currency,
+                "created_at": b.created_at,
+                "confirmation_code": b.confirmation_code,
+            }
+        )
+    return out
+
+
 @app.post("/api/admin/movies", response_model=MovieOut)
 def admin_create_movie(
     payload: MovieCreateIn,
